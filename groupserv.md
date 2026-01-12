@@ -192,3 +192,19 @@ Important: Anope does not provide a true “pre-join deny” hook for this, so t
 Group data is stored as a flatfile in the Anope data directory (e.g. `data/groupserv.db`) and written atomically (via `.tmp` then rename).
 
 Channel ↔ group association (and GROUPONLY state) are stored on the registered channel so they persist across restarts and module reloads.
+
+## Memory usage notes
+
+GroupServ persists long-lived state to disk (group data in `groupserv.db`, and channel association/GROUPONLY state on the registered channel), but it also keeps a working set in memory while services are running.
+
+In memory it keeps:
+- groups + access lists (loaded from `groupserv.db`)
+- pending invites (transient; not intended to survive restart)
+- pending DROP confirmation challenges (transient)
+
+Keeping this in memory avoids doing slow on-demand disk/DB reads for common operations (including join-time enforcement).
+
+To keep memory usage bounded over time:
+- expired invites are purged
+- DROP challenges expire automatically (TTL) and are purged
+- JOINFLAGS are stored internally as parsed flags (not duplicated raw strings)
